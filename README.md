@@ -647,7 +647,7 @@ $$\text{Quality Adjustment} = I_{Traditional} - I_{Hedonic}$$
 
 This project is part of an Economics Honors Thesis research, focusing on price index analysis methods for electronic product markets.
 
-The other `.md` files in the root folder (mostly in Chinese, e.g. `all_models_comprehensive_summary.md`, `delta_model_explanation.md`) are working notes from December 2025 to January 2026. Some of their numbers and descriptions are out of date; the final thesis in `paper/` and the latest model outputs take precedence. `Old Stuff/` holds early exploratory code and data that is no longer used.
+For the full methodology and interpretation, see the final thesis in `paper/`. `RUN_ALL_MODELS_README.md` documents the master script. `Old Stuff/` holds early exploratory code and data that is no longer used.
 
 ## 📄 Citation
 
