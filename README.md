@@ -8,7 +8,9 @@ This project calculates price indices for mobile phones using:
 - **Traditional Jevons Index**: Unadjusted geometric mean price index based on actual market prices
 - **Hedonic Price Index**: Quality-adjusted price index using regression models to control for product characteristics
 
-The analysis spans **2018 Q4 to 2025 Q2** and includes **152+ mobile phone models** from 17+ brands.
+The dataset covers **152 smartphone models** from **4 brands** (Apple 77, Samsung 34, Oppo 23, OnePlus 18), with quarterly Amazon prices (via Keepa) from 2018 Q4 to 2025 Q2. Because few models have prices before 2020, all reported indices start in **2020 Q1** (quarterly) or **2020** (annual).
+
+This project is the code base for the honors thesis *Measuring Smartphone Price Decline: How Modeling and Index Construction Shape Inflation Estimates* (final version April 2, 2026). The LaTeX source of the submitted thesis is in `paper/`.
 
 ## 🎯 Key Objectives
 
@@ -41,6 +43,10 @@ ECON 495/
 │   ├── ols_delta_price_change_annual.py     # OLS Delta Model (annual)
 │   └── lasso_time_dummy_model_annual.py     # Time Dummy Model (annual, OLS)
 ├── run_all_models_and_generate_report.py    # Master script to run all models and generate PDF report
+├── generate_regression_tables.py            # Per-period regression tables (PDF) -> regression_tables/
+├── plot_feature_coefficients.py             # Coefficient-over-time plots -> coefficient_plots/
+├── keepa/                                    # Scripts used to collect ASINs and Keepa price histories
+├── paper/                                    # LaTeX source and figures of the final submitted thesis
 ├── requirement.txt                           # Python dependencies
 └── README.md                                 # This file
 ```
@@ -82,8 +88,8 @@ python run_all_models_and_generate_report.py
 ```
 
 This will:
-- Run all quarterly models (6 models)
-- Run all annual models (6 models)
+- Run all 8 quarterly scripts (7 model types; Basic Hedonic has two scripts)
+- Run all 8 annual scripts
 - Generate a comprehensive PDF report with cumulative results
 - Output Excel files for each model
 
@@ -275,7 +281,7 @@ $$\ln P_{i,t+1} - \ln P_{i,t} = \alpha + \sum_j \beta_j X_{ij} + \epsilon_i$$
 - ✅ Directly models price changes (not absolute prices)
 - ✅ Quality adjustment through feature control
 - ✅ Avoids accumulation of prediction errors
-- ✅ Uses Out-of-Fold (OOF) predictions to avoid mean-matching artifacts
+- ✅ Also computes out-of-fold (OOF) predictions as a diagnostic (`R2_OOF`, `Jevons_Predicted` in `Model_Summary_Delta`); the index itself uses the full-sample model's predictions (see note under Methodology)
 - ✅ Automatic feature selection via Lasso
 - ✅ More accurate Hedonic Jevons Index
 
@@ -283,7 +289,7 @@ $$\ln P_{i,t+1} - \ln P_{i,t} = \alpha + \sum_j \beta_j X_{ij} + \epsilon_i$$
 
 **Output Files**:
 - **Traditional and Hedonic Jevons Indices** (see Output Files section below):
-  - Quarterly: `quarter/Lasso_Delta_Models.xlsx`
+  - Quarterly: `quarter/Lasso_Delta_Models1.xlsx` (`quarter/Lasso_Delta_Models.xlsx` is an old output from Nov 2025)
   - Annual: `annual/Lasso_Delta_Models_Annual.xlsx`
 
 **Files**:
@@ -375,7 +381,7 @@ where $D_t = 0$ for period $t$ and $D_t = 1$ for period $t+1$
 
 **Jevons Index Calculation**:
 - **Traditional**: Mean of actual log price differences
-- **Hedonic**: Mean of predicted log price differences (from time dummy coefficient and feature predictions)
+- **Hedonic**: Mean of predicted log price differences. Because product features do not change between the two periods, every product's predicted change equals the time-dummy coefficient, so the hedonic index for each period pair is that coefficient. The pair-wise estimates are then chained.
 
 **Output Files**:
 - **Traditional and Hedonic Jevons Indices** (see Output Files section below):
@@ -400,7 +406,7 @@ All hedonic models use **9 features** to control for product quality:
 | 4 | `front_camera_mp` | Front camera (MP) | `Front Camera` | Extract MP value, default 8MP |
 | 5 | `max_mp_numeric` | Rear camera max MP | `Max_MP` | Convert to numeric, default 12MP |
 | 6 | `num_cameras_numeric` | Number of cameras | `Num_Cameras` | Convert to numeric, default 2 |
-| 7 | `processor_level_encoded` | Processor level | `Processor Level` | LabelEncoder: Entry Level, Midrange, Flagship |
+| 7 | `processor_level_encoded` | Processor level | `Processor Level` | LabelEncoder (alphabetical): Entry Level = 0, Flagship = 1, Midrange = 2 |
 | 8 | `battery_capacity_numeric` | Battery capacity (mAh) | `Battery Capacity` | Extract numeric, default 3000mAh |
 | 9 | `screen_size_numeric` | Screen size (inches) | `Screen Size` | Extract numeric, default 6.0 inches |
 
@@ -423,7 +429,7 @@ This section lists output files that contain **Jevons Price Indices** calculatio
 | Traditional Jevons Index | `quarter/Quarterly_Jevons_Index_Results.xlsx` | Traditional Jevons indices (unadjusted) |
 | Basic Hedonic Jevons Index | `quarter/Predicted_Quarterly_Jevons_Index_Results.xlsx` | Hedonic Jevons indices from Basic Lasso model |
 | Basic Hedonic + Error | `quarter/Predicted_Jevons_Index_With_Error_Results.xlsx` | Hedonic Jevons indices with error feature |
-| Delta Model (Lasso) | `quarter/Lasso_Delta_Models.xlsx` | Traditional and Hedonic Jevons indices from Lasso Delta model |
+| Delta Model (Lasso) | `quarter/Lasso_Delta_Models1.xlsx` | Traditional and Hedonic Jevons indices from Lasso Delta model |
 | Delta Model + Error | `quarter/Lasso_Delta_Models_With_Error.xlsx` | Traditional and Hedonic Jevons indices from Delta model with error feature |
 | OLS Delta Model | `quarter/OLS_Delta_Models.xlsx` | Traditional and Hedonic Jevons indices from OLS Delta model |
 | Time Dummy Model | `quarter/Lasso_Time_Dummy_Models.xlsx` | Traditional and Hedonic Jevons indices from Time Dummy model |
@@ -443,37 +449,46 @@ This section lists output files that contain **Jevons Price Indices** calculatio
 ### Master Report
 
 Running `run_all_models_and_generate_report.py` generates:
-- **`Model_Results_Summary_[timestamp].pdf`**: Comprehensive PDF report with:
-  - Cumulative Jevons indices for all models
-  - Comparison tables (quarterly and annual)
-  - Quality adjustment effects
-  - Visualizations and summary statistics
+- **`Model_Results_Summary_[timestamp].pdf`**: PDF report with:
+  - Quarterly and annual summary tables: final chained Jevons log index, cumulative deflation, and R² (price-change) for each model
+  - Bar charts comparing traditional and hedonic cumulative indices
+  - Short model descriptions
+
+The quarterly and annual inflation-rate and chained-index figures in the thesis were made separately and are stored in `paper/`.
 
 ## 📊 Key Results Summary
 
-### Quarterly Models (Cumulative from 2020 Q1)
+These are the results reported in the final thesis (Tables 5 and 6). They come from the model outputs of 2026-03-23 (`Model_Results_Summary_20260323_181004.pdf`).
 
-| Model | Traditional Cumulative | Hedonic Cumulative | Quality Adjustment Effect |
-|-------|----------------------|-------------------|-------------------------|
-| Traditional | -1.423 (-142.31%) | - | - |
-| Basic Hedonic | - | -0.676 (-67.59%) | - |
-| Basic + Error | - | -0.723 (-72.26%) | - |
-| Delta | -1.423 (-142.31%) | -1.411 (-141.10%) | 0.85% |
-| Delta + Error | -1.423 (-142.31%) | -1.402 (-140.20%) | 1.48% |
-| Time Dummy | -1.423 (-142.31%) | -0.627 (-62.68%) | 55.96% |
+### Quarterly Models (Cumulative from 2020 Q1 to 2025 Q2)
 
-### Annual Models (Cumulative from 2020)
+| Model | Final Chained Jevons Log Index | Cumulative Deflation | R² (price-change) |
+|-------|-------------------------------|---------------------|-------------------|
+| Traditional Jevons | -1.4231 | -75.90% | N/A |
+| Levels Hedonic | -0.6759 | -49.13% | 0.1279 |
+| Levels Hedonic with Lagged Errors | -0.7226 | -51.45% | 0.0936 |
+| Price-Change Hedonic | -1.4110 | -75.61% | 0.2559 |
+| Price-Change Hedonic with Lagged Errors | -1.4020 | -75.39% | 0.2772 |
+| Price-Change Hedonic with OLS | -1.2952 | -72.62% | 0.4364 |
+| Levels Hedonic with Time-Dummy Variables | -1.0399 | -64.65% | 0.0294 (partial R²) |
 
-| Model | Traditional Cumulative | Hedonic Cumulative | Quality Adjustment Effect |
-|-------|----------------------|-------------------|-------------------------|
-| Traditional | -1.214 (-121.35%) | - | - |
-| Basic Hedonic | - | -0.739 (-73.87%) | - |
-| Basic + Error | - | -0.732 (-73.25%) | - |
-| Delta | -1.214 (-121.35%) | -1.197 (-119.70%) | 1.36% |
-| Delta + Error | -1.214 (-121.35%) | -1.197 (-119.68%) | 1.38% |
-| Time Dummy | -1.214 (-121.35%) | -0.777 (-77.69%) | 35.98% |
+### Annual Models (Cumulative from 2020 to 2025)
 
-**Note**: Negative values indicate price declines. The magnitude shows the cumulative log price change.
+| Model | Final Chained Jevons Log Index | Cumulative Deflation | R² (price-change) |
+|-------|-------------------------------|---------------------|-------------------|
+| Traditional Jevons | -1.2135 | -70.29% | N/A |
+| Levels Hedonic | -0.7387 | -52.22% | 0.1915 |
+| Levels Hedonic with Lagged Errors | -0.7325 | -51.93% | 0.1012 |
+| Price-Change Hedonic | -1.1970 | -69.79% | 0.2498 |
+| Price-Change Hedonic with Lagged Errors | -1.1968 | -69.79% | 0.2623 |
+| Price-Change Hedonic with OLS | -1.1371 | -67.92% | 0.4226 |
+| Levels Hedonic with Time-Dummy Variables | -0.8412 | -56.88% | 0.0821 (partial R²) |
+
+**Notes**:
+- The final chained Jevons log index is the cumulative log price change, summed over adjacent periods. Negative values mean prices fell.
+- Cumulative deflation (%) = 100 × (exp(log index) − 1).
+- For the time-dummy model, the predicted price change is the same for every product in an interval, so its price-change R² is near zero by construction. The table reports the time dummy's partial R² from the pooled levels regression instead.
+- In the model naming used elsewhere in this README, "Levels Hedonic" is the Basic Hedonic model and "Price-Change Hedonic" is the Delta model.
 
 ## 🔬 Methodology Details
 
@@ -511,7 +526,7 @@ Running `run_all_models_and_generate_report.py` generates:
 
 #### OLS (Ordinary Least Squares)
 
-- **Purpose**: Used in Time Dummy Model
+- **Purpose**: Used in the Time Dummy Model and the OLS Delta Model
 - **Method**: Standard OLS regression
 - **Advantages**:
   - No regularization needed (pooled data provides sufficient observations)
@@ -530,10 +545,10 @@ For Basic Hedonic models, bootstrap methods are used to calculate:
 
 ### Out-of-Fold (OOF) Predictions
 
-Delta models use OOF predictions to avoid **mean-matching artifacts**:
-- Problem: If we train and predict on the same data, predicted means can mechanically match actual means
-- Solution: Use cross-validation where predictions are made on data not used in training
-- Result: Unbiased estimates of model performance and price changes
+The Lasso Delta models also run a nested cross-validation (outer K-fold, inner `LassoCV`) to produce out-of-fold predictions:
+- Purpose: in-sample predictions can mechanically match the mean of actual price changes, so OOF predictions give a cleaner check of fit
+- Output: `R2_OOF`, `Alpha_OOF_Mean`, and the OOF mean (`Jevons_Predicted`) in the `Model_Summary_Delta` sheet
+- Note: the hedonic index (`Comparison` sheet) and the reported `R2_Score` use the model fit on the full training sample, not the OOF predictions
 
 ## 📚 Key Concepts
 
@@ -632,20 +647,15 @@ $$\text{Quality Adjustment} = I_{Traditional} - I_{Hedonic}$$
 
 This project is part of an Economics Honors Thesis research, focusing on price index analysis methods for electronic product markets.
 
-For questions or issues, please refer to the documentation files in the repository:
-- `all_models_comprehensive_summary.md`: Detailed model descriptions (Chinese)
-- `lasso_models_comprehensive_summary.md`: Lasso model details
-- `delta_model_explanation.md`: Delta model explanation
+The other `.md` files in the root folder (mostly in Chinese, e.g. `all_models_comprehensive_summary.md`, `delta_model_explanation.md`) are working notes from December 2025 to January 2026. Some of their numbers and descriptions are out of date; the final thesis in `paper/` and the latest model outputs take precedence. `Old Stuff/` holds early exploratory code and data that is no longer used.
 
 ## 📄 Citation
 
 If using methods or results from this project, please cite:
 
 ```
-Mobile Phone Price Index Analysis Project (2025)
-Comparative Study of Traditional Jevons Index and Hedonic Jevons Index
-Quality-Adjusted Price Index Method Based on Lasso Regression and Delta Models
-Economics Honors Thesis Research
+Zhu, Dejia (Edgar). 2026. "Measuring Smartphone Price Decline: How Modeling
+and Index Construction Shape Inflation Estimates." Economics Honors Thesis.
 ```
 
 ## 📄 License
@@ -654,8 +664,8 @@ This project is for academic research purposes only.
 
 ---
 
-**Last Updated**: January 2025
+**Last Updated**: December 2026
 
-**Project Status**: Active research project
+**Project Status**: Completed (thesis submitted April 2026)
 
-**Author**: Economics Honors Thesis Research
+**Author**: Dejia (Edgar) Zhu
