@@ -21,6 +21,9 @@ def get_feature_display_name(feature_name):
         'max_mp_numeric': 'Max Back Camera MP',
         'num_cameras_numeric': 'Number of Cameras',
         'processor_level_encoded': 'Processor Level (encoded)',
+        'processor_midrange': 'Processor: Midrange (vs Entry)',
+        'processor_flagship': 'Processor: Flagship (vs Entry)',
+        'storage_log2_gb': 'Storage (log2 GB)',
         'battery_capacity_numeric': 'Battery Capacity (mAh)',
         'screen_size_numeric': 'Screen Size (inches)',
         # Original feature names (if used)
@@ -208,10 +211,12 @@ def create_regression_table(coef_df, model_summary_df, period, model_type='Basic
         'is_ios', 'iOS',
         'mobile_weight_numeric', 'Mobile Weight',
         'ram_mem_numeric', 'Ram Mem',
+        'storage_log2_gb',
         'front_camera_mp', 'Front Camera',
         'max_mp_numeric', 'Max_MP',
         'num_cameras_numeric', 'Num_Cameras',
         'processor_level_encoded', 'Processor Level',
+        'processor_midrange', 'processor_flagship',
         'battery_capacity_numeric', 'Battery Capacity',
         'screen_size_numeric', 'Screen Size'
     ]

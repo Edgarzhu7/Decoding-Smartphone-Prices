@@ -10,6 +10,8 @@ from scipy import stats
 import os
 from pathlib import Path
 
+from generate_regression_tables import get_feature_display_name
+
 def extract_period_from_quarter(quarter_str):
     """Extract year and quarter number from quarter string like '2020 Q1'"""
     try:
@@ -224,7 +226,7 @@ def plot_feature_coefficients(coef_data, feature_name, model_name, is_quarterly=
         ax.set_xticks(range(int(min(periods_clean)), int(max(periods_clean)) + 1))
     
     ax.set_ylabel('Coefficient', fontsize=12)
-    ax.set_title(f'Coefficient of {feature_name} ({model_name})', fontsize=14, fontweight='bold')
+    ax.set_title(f'Coefficient of {get_feature_display_name(feature_name)} ({model_name})', fontsize=14, fontweight='bold')
     ax.grid(True, alpha=0.3)
     ax.legend()
     

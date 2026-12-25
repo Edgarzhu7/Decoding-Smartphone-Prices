@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 
 # Add parent directory to path to import from Quarter folder
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'Quarter'))
-from lasso_price_prediction import preprocess_features, get_feature_columns
+from lasso_price_prediction import preprocess_features, get_feature_columns, FEATURE_DESCRIPTIONS
 
 warnings.filterwarnings('ignore')
 
@@ -367,17 +367,7 @@ def create_prediction_excel(results, model_info, df_processed, predict_index, ou
         # Feature description
         feature_description = pd.DataFrame({
             'Feature': get_feature_columns(),
-            'Description': [
-                'iOS (1) vs Android (0)',
-                'Mobile Weight (grams)',
-                'RAM Memory (GB)',
-                'Front Camera (MP)',
-                'Max Back Camera MP',
-                'Number of Cameras',
-                'Processor Level (encoded)',
-                'Battery Capacity (mAh)',
-                'Screen Size (inches)'
-            ]
+            'Description': [FEATURE_DESCRIPTIONS[f] for f in get_feature_columns()]
         })
         feature_description.to_excel(writer, sheet_name='Feature_Description', index=False)
     
@@ -389,17 +379,7 @@ def create_regression_summary_pdf(regression_stats, model_info, output_file='Las
     Create PDF report with regression statistics for each year
     """
     feature_cols = get_feature_columns()
-    feature_descriptions = {
-        'is_ios': 'iOS (1) vs Android (0)',
-        'mobile_weight_numeric': 'Mobile Weight (grams)',
-        'ram_mem_numeric': 'RAM Memory (GB)',
-        'front_camera_mp': 'Front Camera (MP)',
-        'max_mp_numeric': 'Max Back Camera MP',
-        'num_cameras_numeric': 'Number of Cameras',
-        'processor_level_encoded': 'Processor Level (encoded)',
-        'battery_capacity_numeric': 'Battery Capacity (mAh)',
-        'screen_size_numeric': 'Screen Size (inches)'
-    }
+    feature_descriptions = FEATURE_DESCRIPTIONS
     
     with PdfPages(output_file) as pdf:
         for year in sorted(regression_stats.keys()):
