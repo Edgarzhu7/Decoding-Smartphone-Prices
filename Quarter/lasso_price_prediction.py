@@ -28,6 +28,20 @@ def extract_numeric_value(value, default=0):
         return float(numbers[0])
     return default
 
+def _parse_storage_gb(model_name):
+    """
+    Parse storage capacity in GB from a model name such as 'Galaxy S23 256GB' or 'X 1TB'.
+    Returns NaN if no capacity is found.
+    """
+    text = str(model_name)
+    m = re.search(r'(\d+(?:\.\d+)?)\s*TB', text, flags=re.IGNORECASE)
+    if m:
+        return float(m.group(1)) * 1024
+    m = re.search(r'(\d+(?:\.\d+)?)\s*GB', text, flags=re.IGNORECASE)
+    if m:
+        return float(m.group(1))
+    return np.nan
+
 def preprocess_features(df):
     """
     Preprocess feature data
@@ -58,9 +72,8 @@ def preprocess_features(df):
     # 6. Num_Cameras - already numeric, but may need cleaning
     df_processed['num_cameras_numeric'] = pd.to_numeric(df_processed['Num_Cameras'], errors='coerce').fillna(2)
     
-    # 7. Processor Level - categorical variable encoding
+    # 7. Processor Level - one-hot encoding (baseline: Entry Level)
     # Normalize variants to three canonical categories: 'Entry Level', 'Midrange', 'Flagship'
-    processor_encoder = LabelEncoder()
     def _canonicalize_processor_level(val: str) -> str:
         text = str(val).lower().replace('-', ' ').strip()
         # Robust keyword matching to collapse typos/variants to three classes
@@ -78,7 +91,11 @@ def preprocess_features(df):
             .fillna('Unknown')
             .apply(_canonicalize_processor_level)
     )
-    df_processed['processor_level_encoded'] = processor_encoder.fit_transform(df_processed['Processor Level'])
+    # Entry Level (and Unknown, if any) is the omitted category, so the two
+    # dummies measure the premium over entry-level chips without imposing an order.
+    df_processed['processor_midrange'] = (df_processed['Processor Level'] == 'Midrange').astype(int)
+    df_processed['processor_flagship'] = (df_processed['Processor Level'] == 'Flagship').astype(int)
+    processor_encoder = None  # kept in the return signature for backward compatibility
     
     # 8. Battery Capacity - extract numeric value (remove 'mAh')
     df_processed['battery_capacity_numeric'] = df_processed['Battery Capacity'].apply(
@@ -90,23 +107,32 @@ def preprocess_features(df):
         lambda x: extract_numeric_value(x, 6.0)  # default 6.0 inches
     )
     
+    # 10. Storage - parsed from the model name (e.g. "iPhone 13 Pro 256GB", "... 1TB")
+    #     Entered as log2(GB), so the coefficient is the log-price premium per doubling of storage.
+    df_processed['storage_log2_gb'] = df_processed['Model Name'].apply(_parse_storage_gb).pipe(np.log2)
+    
     return df_processed, processor_encoder
+
+# Display names for each regression feature (used in Excel and PDF outputs)
+FEATURE_DESCRIPTIONS = {
+    'is_ios': 'iOS (1) vs Android (0)',
+    'mobile_weight_numeric': 'Mobile Weight (grams)',
+    'ram_mem_numeric': 'RAM Memory (GB)',
+    'storage_log2_gb': 'Storage (log2 GB)',
+    'front_camera_mp': 'Front Camera (MP)',
+    'max_mp_numeric': 'Max Back Camera MP',
+    'num_cameras_numeric': 'Number of Cameras',
+    'processor_midrange': 'Processor: Midrange (vs Entry)',
+    'processor_flagship': 'Processor: Flagship (vs Entry)',
+    'battery_capacity_numeric': 'Battery Capacity (mAh)',
+    'screen_size_numeric': 'Screen Size (inches)'
+}
 
 def get_feature_columns():
     """
     Return feature column names for regression
     """
-    return [
-        'is_ios',                    # Operating System
-        'mobile_weight_numeric',     # Mobile Weight
-        'ram_mem_numeric',          # RAM Memory
-        'front_camera_mp',          # Front Camera MP
-        'max_mp_numeric',           # Max MP
-        'num_cameras_numeric',      # Number of Cameras
-        'processor_level_encoded',   # Processor Level
-        'battery_capacity_numeric',  # Battery Capacity
-        'screen_size_numeric'       # Screen Size
-    ]
+    return list(FEATURE_DESCRIPTIONS.keys())
 
 def bootstrap_lasso_statistics(X, y, alpha, n_bootstraps=1000, random_state=42):
     """
@@ -490,17 +516,7 @@ def create_prediction_excel(results, model_info, df_processed, predict_index, in
         # Feature description
         feature_description = pd.DataFrame({
             'Feature': get_feature_columns(),
-            'Description': [
-                'iOS (1) vs Android (0)',
-                'Mobile Weight (grams)',
-                'RAM Memory (GB)',
-                'Front Camera (MP)',
-                'Max Back Camera MP',
-                'Number of Cameras',
-                'Processor Level (encoded)',
-                'Battery Capacity (mAh)',
-                'Screen Size (inches)'
-            ]
+            'Description': [FEATURE_DESCRIPTIONS[f] for f in get_feature_columns()]
         })
         feature_description.to_excel(writer, sheet_name='Feature_Description', index=False)
         
@@ -539,17 +555,7 @@ def create_regression_summary_pdf(regression_stats, model_info, output_file='Las
     Create PDF report with regression statistics for each quarter
     """
     feature_cols = get_feature_columns()
-    feature_descriptions = {
-        'is_ios': 'iOS (1) vs Android (0)',
-        'mobile_weight_numeric': 'Mobile Weight (grams)',
-        'ram_mem_numeric': 'RAM Memory (GB)',
-        'front_camera_mp': 'Front Camera (MP)',
-        'max_mp_numeric': 'Max Back Camera MP',
-        'num_cameras_numeric': 'Number of Cameras',
-        'processor_level_encoded': 'Processor Level (encoded)',
-        'battery_capacity_numeric': 'Battery Capacity (mAh)',
-        'screen_size_numeric': 'Screen Size (inches)'
-    }
+    feature_descriptions = FEATURE_DESCRIPTIONS
     
     with PdfPages(output_file) as pdf:
         for quarter in sorted(regression_stats.keys()):
