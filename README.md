@@ -44,7 +44,7 @@ ECON 495/
 │   └── lasso_time_dummy_model_annual.py     # Time Dummy Model (annual, OLS)
 ├── run_all_models_and_generate_report.py    # Master script to run all models and generate PDF report
 ├── generate_regression_tables.py            # Per-period regression tables (PDF) -> regression_tables/
-├── plot_feature_coefficients.py             # Coefficient-over-time plots -> coefficient_plots/
+├── plot_feature_coefficients.py             # Coefficient-over-time plots with bootstrap 95% CIs -> coefficient_plots/
 ├── keepa/                                    # Scripts used to collect ASINs and Keepa price histories
 ├── paper/                                    # LaTeX source and figures of the final submitted thesis
 ├── requirement.txt                           # Python dependencies
