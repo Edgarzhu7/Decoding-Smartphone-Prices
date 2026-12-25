@@ -12,7 +12,7 @@ The dataset covers **152 smartphone models** from **4 brands** (Apple 77, Samsun
 
 This project is the code base for the honors thesis *Measuring Smartphone Price Decline: How Modeling and Index Construction Shape Inflation Estimates* (final version April 2, 2026). The LaTeX source of the submitted thesis is in `paper/`.
 
-> **Branch `storage-onehot`**: this branch extends the thesis specification by adding storage capacity as a feature and one-hot encoding processor level (instead of the ordinal LabelEncoder used in the thesis), and reruns every model. All model outputs, regression tables, and coefficient plots on this branch come from that rerun. The outputs that match the submitted thesis are on `main`. See "Results with Storage and One-Hot Processor Level" below.
+> **Specification change after the thesis**: the code now extends the thesis specification by adding storage capacity as a feature and one-hot encoding processor level (instead of the ordinal LabelEncoder used in the thesis), and every model has been rerun. All model outputs, regression tables, and coefficient plots in this repository come from that rerun. The figures in `paper/` still use the thesis specification. The model outputs that match the submitted thesis are preserved at the git tag `thesis-spec-final`. See "Results with Storage and One-Hot Processor Level" below.
 
 ## 🎯 Key Objectives
 
@@ -414,7 +414,7 @@ All hedonic models use **11 features** to control for product quality. Feature n
 | 10 | `battery_capacity_numeric` | Battery capacity (mAh) | `Battery Capacity` | Extract numeric, default 3000mAh |
 | 11 | `screen_size_numeric` | Screen size (inches) | `Screen Size` | Extract numeric, default 6.0 inches |
 
-The thesis specification (on `main`) used 9 features: no storage, and processor level as a single ordinal LabelEncoder variable (alphabetical: Entry Level = 0, Flagship = 1, Midrange = 2), which did not respect the natural order.
+The thesis specification (git tag `thesis-spec-final`) used 9 features: no storage, and processor level as a single ordinal LabelEncoder variable (alphabetical: Entry Level = 0, Flagship = 1, Midrange = 2), which did not respect the natural order.
 
 **Feature Importance (quarterly Basic Hedonic model, mean standardized coefficient across quarters)**:
 1. **is_ios** (0.39): iOS vs Android brand premium
@@ -464,7 +464,7 @@ The quarterly and annual inflation-rate and chained-index figures in the thesis 
 
 ## 📊 Key Results Summary
 
-These are the results reported in the final thesis (Tables 5 and 6), using the 9-feature thesis specification. For the rerun with storage and one-hot processor level on this branch, see the next section. They come from the model outputs of 2026-03-23 (`Model_Results_Summary_20260323_181004.pdf`).
+These are the results reported in the final thesis (Tables 5 and 6), using the 9-feature thesis specification. For the rerun with storage and one-hot processor level, see the next section. They come from the model outputs of 2026-03-23 (`Model_Results_Summary_20260323_181004.pdf`).
 
 ### Quarterly Models (Cumulative from 2020 Q1 to 2025 Q2)
 
@@ -496,7 +496,7 @@ These are the results reported in the final thesis (Tables 5 and 6), using the 9
 - For the time-dummy model, the predicted price change is the same for every product in an interval, so its price-change R² is near zero by construction. The table reports the time dummy's partial R² from the pooled levels regression instead.
 - In the model naming used elsewhere in this README, "Levels Hedonic" is the Basic Hedonic model and "Price-Change Hedonic" is the Delta model.
 
-## 📊 Results with Storage and One-Hot Processor Level (branch `storage-onehot`)
+## 📊 Results with Storage and One-Hot Processor Level (current code)
 
 Rerun of all 16 scripts with the 11-feature specification above (`Model_Results_Summary_20261224_011341.pdf`). The thesis values are shown for comparison.
 
