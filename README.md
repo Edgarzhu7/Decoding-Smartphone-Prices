@@ -12,6 +12,8 @@ The dataset covers **152 smartphone models** from **4 brands** (Apple 77, Samsun
 
 This project is the code base for the honors thesis *Measuring Smartphone Price Decline: How Modeling and Index Construction Shape Inflation Estimates* (final version April 2, 2026). The LaTeX source of the submitted thesis is in `paper/`.
 
+> **Branch `storage-onehot`**: this branch extends the thesis specification by adding storage capacity as a feature and one-hot encoding processor level (instead of the ordinal LabelEncoder used in the thesis), and reruns every model. All model outputs, regression tables, and coefficient plots on this branch come from that rerun. The outputs that match the submitted thesis are on `main`. See "Results with Storage and One-Hot Processor Level" below.
+
 ## 🎯 Key Objectives
 
 1. **Calculate Price Indices**: Compute both Traditional and Hedonic Jevons indices for quarterly and annual data
@@ -44,7 +46,7 @@ ECON 495/
 │   └── lasso_time_dummy_model_annual.py     # Time Dummy Model (annual, OLS)
 ├── run_all_models_and_generate_report.py    # Master script to run all models and generate PDF report
 ├── generate_regression_tables.py            # Per-period regression tables (PDF) -> regression_tables/
-├── plot_feature_coefficients.py             # Coefficient-over-time plots -> coefficient_plots/
+├── plot_feature_coefficients.py             # Coefficient-over-time plots with bootstrap 95% CIs -> coefficient_plots/
 ├── keepa/                                    # Scripts used to collect ASINs and Keepa price histories
 ├── paper/                                    # LaTeX source and figures of the final submitted thesis
 ├── requirement.txt                           # Python dependencies
@@ -396,7 +398,7 @@ where $D_t = 0$ for period $t$ and $D_t = 1$ for period $t+1$
 
 ## 📊 Features Used in Models
 
-All hedonic models use **9 features** to control for product quality:
+All hedonic models use **11 features** to control for product quality. Feature names and descriptions are defined once in `FEATURE_DESCRIPTIONS` in `quarter/lasso_price_prediction.py` and shared by the annual scripts. All features are standardized (StandardScaler) before fitting.
 
 | # | Feature Name | Description | Source Column | Preprocessing |
 |---|-------------|-------------|---------------|---------------|
@@ -406,17 +408,21 @@ All hedonic models use **9 features** to control for product quality:
 | 4 | `front_camera_mp` | Front camera (MP) | `Front Camera` | Extract MP value, default 8MP |
 | 5 | `max_mp_numeric` | Rear camera max MP | `Max_MP` | Convert to numeric, default 12MP |
 | 6 | `num_cameras_numeric` | Number of cameras | `Num_Cameras` | Convert to numeric, default 2 |
-| 7 | `processor_level_encoded` | Processor level | `Processor Level` | LabelEncoder (alphabetical): Entry Level = 0, Flagship = 1, Midrange = 2 |
-| 8 | `battery_capacity_numeric` | Battery capacity (mAh) | `Battery Capacity` | Extract numeric, default 3000mAh |
-| 9 | `screen_size_numeric` | Screen size (inches) | `Screen Size` | Extract numeric, default 6.0 inches |
+| 7 | `storage_log2_gb` | Storage capacity, log2(GB) | `Model Name` (suffix such as "128GB") | Parse GB (TB × 1024), take log2; each +1 is a doubling of storage |
+| 8 | `processor_midrange` | Midrange processor dummy | `Processor Level` | 1 if Midrange, else 0 (Entry Level is the baseline) |
+| 9 | `processor_flagship` | Flagship processor dummy | `Processor Level` | 1 if Flagship, else 0 (Entry Level is the baseline) |
+| 10 | `battery_capacity_numeric` | Battery capacity (mAh) | `Battery Capacity` | Extract numeric, default 3000mAh |
+| 11 | `screen_size_numeric` | Screen size (inches) | `Screen Size` | Extract numeric, default 6.0 inches |
 
-**Feature Importance (from Basic Hedonic model)**:
-1. **is_ios** (0.43): iOS vs Android brand premium
-2. **ram_mem_numeric** (0.29): RAM capacity
-3. **mobile_weight_numeric** (0.11): Mobile weight
-4. **num_cameras_numeric** (0.10): Number of cameras
-5. **battery_capacity_numeric** (0.10): Battery capacity
-6. Other features: Front camera, max pixels, screen size, processor level
+The thesis specification (on `main`) used 9 features: no storage, and processor level as a single ordinal LabelEncoder variable (alphabetical: Entry Level = 0, Flagship = 1, Midrange = 2), which did not respect the natural order.
+
+**Feature Importance (quarterly Basic Hedonic model, mean standardized coefficient across quarters)**:
+1. **is_ios** (0.39): iOS vs Android brand premium
+2. **ram_mem_numeric** (0.21): RAM capacity
+3. **storage_log2_gb** (0.12; about 0.16–0.19 from 2023 on): storage capacity
+4. **battery_capacity_numeric** (0.10): Battery capacity
+5. **front_camera_mp** (0.09): Front camera
+6. Other features: max back camera MP, weight, number of cameras, screen size. The processor dummies are close to zero on average (|coef| < 0.01).
 
 ## 📋 Output Files
 
@@ -458,7 +464,7 @@ The quarterly and annual inflation-rate and chained-index figures in the thesis 
 
 ## 📊 Key Results Summary
 
-These are the results reported in the final thesis (Tables 5 and 6). They come from the model outputs of 2026-03-23 (`Model_Results_Summary_20260323_181004.pdf`).
+These are the results reported in the final thesis (Tables 5 and 6), using the 9-feature thesis specification. For the rerun with storage and one-hot processor level on this branch, see the next section. They come from the model outputs of 2026-03-23 (`Model_Results_Summary_20260323_181004.pdf`).
 
 ### Quarterly Models (Cumulative from 2020 Q1 to 2025 Q2)
 
@@ -490,6 +496,41 @@ These are the results reported in the final thesis (Tables 5 and 6). They come f
 - For the time-dummy model, the predicted price change is the same for every product in an interval, so its price-change R² is near zero by construction. The table reports the time dummy's partial R² from the pooled levels regression instead.
 - In the model naming used elsewhere in this README, "Levels Hedonic" is the Basic Hedonic model and "Price-Change Hedonic" is the Delta model.
 
+## 📊 Results with Storage and One-Hot Processor Level (branch `storage-onehot`)
+
+Rerun of all 16 scripts with the 11-feature specification above (`Model_Results_Summary_20261224_011341.pdf`). The thesis values are shown for comparison.
+
+### Quarterly Models (Cumulative from 2020 Q1 to 2025 Q2)
+
+| Model | Final Chained Jevons Log Index | Cumulative Deflation | Thesis Deflation | R² (price-change) |
+|-------|-------------------------------|---------------------|------------------|-------------------|
+| Traditional Jevons | -1.4231 | -75.90% | -75.90% | N/A |
+| Levels Hedonic | -0.6787 | -49.27% | -49.13% | 0.1457 |
+| Levels Hedonic with Lagged Errors | -0.7524 | -52.88% | -51.45% | 0.1075 |
+| Price-Change Hedonic | -1.4134 | -75.67% | -75.61% | 0.2690 |
+| Price-Change Hedonic with Lagged Errors | -1.4037 | -75.43% | -75.39% | 0.2762 |
+| Price-Change Hedonic with OLS | -1.3012 | -72.78% | -72.62% | 0.4643 |
+| Levels Hedonic with Time-Dummy Variables | -1.0802 | -66.05% | -64.65% | 0.0491 (partial R²) |
+
+### Annual Models (Cumulative from 2020 to 2025)
+
+| Model | Final Chained Jevons Log Index | Cumulative Deflation | Thesis Deflation | R² (price-change) |
+|-------|-------------------------------|---------------------|------------------|-------------------|
+| Traditional Jevons | -1.2135 | -70.29% | -70.29% | N/A |
+| Levels Hedonic | -0.7621 | -53.33% | -52.22% | 0.1993 |
+| Levels Hedonic with Lagged Errors | -0.7617 | -53.31% | -51.93% | 0.1050 |
+| Price-Change Hedonic | -1.1931 | -69.67% | -69.79% | 0.2547 |
+| Price-Change Hedonic with Lagged Errors | -1.1921 | -69.64% | -69.79% | 0.2725 |
+| Price-Change Hedonic with OLS | -1.1296 | -67.68% | -67.92% | 0.4338 |
+| Levels Hedonic with Time-Dummy Variables | -0.8720 | -58.19% | -56.88% | 0.0995 (partial R²) |
+
+**What changed**:
+- The thesis conclusions hold: Levels hedonic indices still show much less deflation than the traditional index, and price-change hedonic indices still track it closely. Levels and time-dummy deflation grows by about 1–1.4 percentage points.
+- Fit of the levels models improves: price-level R² of the Basic Hedonic model rises from about 0.575 to 0.630 (quarterly) and from 0.633 to 0.688 (annual); the quarterly time-dummy model rises from about 0.66 to 0.718.
+- Storage matters: its standardized coefficient in the annual Basic Hedonic model rises from 0.04 (2020) to about 0.17–0.18 (2023–2025), roughly a 22% higher price per doubling of storage. Part of the iOS and RAM premia in the thesis specification was storage.
+- The processor dummies are small and not significant, and turn slightly negative in 2024–2025. Processor tier is largely absorbed by RAM and iOS, so the ordinal-encoding issue in the thesis had little effect.
+- Indices move little because product features do not change over a product's life. Quality adjustment only affects the entry/exit extrapolations; for products priced in both periods, the price-change models' mean prediction equals the mean actual change by construction.
+
 ## 🔬 Methodology Details
 
 ### Data Processing
@@ -497,7 +538,8 @@ These are the results reported in the final thesis (Tables 5 and 6). They come f
 1. **Feature Preprocessing**:
    - Extract numeric values from text fields (RAM, weight, camera specs, etc.)
    - Handle missing values with reasonable defaults
-   - Encode categorical variables (processor level, operating system)
+   - Encode categorical variables: operating system as an iOS dummy, processor level as one-hot dummies (Entry Level baseline)
+   - Parse storage capacity from the model name and take log2
 
 2. **Price Transformation**:
    - All models use **log prices**: $\ln(P)$
@@ -631,7 +673,7 @@ $$\text{Quality Adjustment} = I_{Traditional} - I_{Hedonic}$$
 
 ### Limitations and Considerations
 
-1. **Feature Selection**: Only 9 features are used; additional features (e.g., brand effects beyond iOS, release date, etc.) could improve models
+1. **Feature Selection**: Only 11 features are used; additional features (e.g., brand effects beyond iOS, release date, etc.) could improve models
 
 2. **Missing Data**: Default values are used for missing features, which may introduce bias
 

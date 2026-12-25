@@ -10,6 +10,8 @@ from scipy import stats
 import os
 from pathlib import Path
 
+from generate_regression_tables import get_feature_display_name
+
 def extract_period_from_quarter(quarter_str):
     """Extract year and quarter number from quarter string like '2020 Q1'"""
     try:
@@ -111,7 +113,9 @@ def prepare_coefficients_data_hedonic(coef_df, is_quarterly=True):
     coef_df['Period'] = coef_df[period_col].apply(period_func)
     coef_df = coef_df[coef_df['Period'].notna()]
     
-    return coef_df[['Period', 'Feature', 'Coefficient']]
+    cols = ['Period', 'Feature', 'Coefficient']
+    cols += [c for c in ('CI_Lower', 'CI_Upper') if c in coef_df.columns]
+    return coef_df[cols]
 
 def prepare_coefficients_data_delta(coef_df, is_quarterly=True):
     """
@@ -138,7 +142,9 @@ def prepare_coefficients_data_delta(coef_df, is_quarterly=True):
     coef_df['Period'] = coef_df[period_col].apply(period_func)
     coef_df = coef_df[coef_df['Period'].notna()]
     
-    return coef_df[['Period', 'Feature', 'Coefficient']]
+    cols = ['Period', 'Feature', 'Coefficient']
+    cols += [c for c in ('CI_Lower', 'CI_Upper') if c in coef_df.columns]
+    return coef_df[cols]
 
 def plot_feature_coefficients(coef_data, feature_name, model_name, is_quarterly=True, output_dir='coefficient_plots'):
     """
@@ -200,8 +206,10 @@ def plot_feature_coefficients(coef_data, feature_name, model_name, is_quarterly=
     
     # Plot line with error bars
     ax.errorbar(periods_clean, coefficients, 
-                yerr=[np.array(coefficients) - np.array(lower_bounds),
-                      np.array(upper_bounds) - np.array(coefficients)],
+                # Clip at 0: Lasso shrinkage can leave the point estimate just
+                # outside the post-selection bootstrap CI
+                yerr=[np.clip(np.array(coefficients) - np.array(lower_bounds), 0, None),
+                      np.clip(np.array(upper_bounds) - np.array(coefficients), 0, None)],
                 fmt='o-', capsize=5, capthick=2, linewidth=2, markersize=8,
                 label='Coefficient', color='blue')
     
@@ -218,7 +226,7 @@ def plot_feature_coefficients(coef_data, feature_name, model_name, is_quarterly=
         ax.set_xticks(range(int(min(periods_clean)), int(max(periods_clean)) + 1))
     
     ax.set_ylabel('Coefficient', fontsize=12)
-    ax.set_title(f'Coefficient of {feature_name} ({model_name})', fontsize=14, fontweight='bold')
+    ax.set_title(f'Coefficient of {get_feature_display_name(feature_name)} ({model_name})', fontsize=14, fontweight='bold')
     ax.grid(True, alpha=0.3)
     ax.legend()
     
